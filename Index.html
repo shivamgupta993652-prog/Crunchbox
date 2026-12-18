@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shivam Crunch Box - Noida Sector 76</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,Helvetica,sans-serif}
+body{background:#fff8f0;color:#222;padding-bottom:90px}
+header{background:#e8590c;color:#fff;text-align:center;padding:18px 10px}
+header h1{font-size:26px}
+header p{font-size:14px;margin-top:4px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px;background:#fff;position:sticky;top:0;z-index:5;box-shadow:0 2px 4px rgba(0,0,0,.1)}
+nav button{border:1px solid #e8590c;background:#fff;color:#e8590c;border-radius:20px;padding:8px 14px;white-space:nowrap;cursor:pointer}
+nav button.active{background:#e8590c;color:#fff}
+.menu{max-width:700px;margin:auto;padding:10px}
+.item{background:#fff;border-radius:10px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.item h3{font-size:16px}
+.item small{color:#777}
+.price{color:#e8590c;font-weight:bold;margin-top:4px}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:32px;height:32px;border:none;border-radius:50%;background:#e8590c;color:#fff;font-size:18px;cursor:pointer}
+#cartbar{position:fixed;bottom:0;left:0;right:0;background:#222;color:#fff;padding:14px;display:flex;justify-content:space-between;align-items:center}
+#cartbar button{background:#e8590c;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-size:15px;cursor:pointer}
+#checkout{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;overflow:auto}
+#checkout .box{background:#fff;max-width:480px;margin:30px auto;padding:18px;border-radius:12px}
+#checkout input,#checkout textarea{width:100%;padding:10px;margin:6px 0 12px;border:1px solid #ccc;border-radius:8px}
+#checkout label{font-size:14px;font-weight:bold}
+.pay{margin:6px 0 12px}
+.pay label{font-weight:normal;display:block;margin:4px 0}
+#qrbox{display:none;text-align:center;margin-bottom:12px}
+#qrbox img{width:200px;height:200px;border:1px solid #ccc;border-radius:8px}
+.close{float:right;cursor:pointer;font-size:22px}
+.send{width:100%;background:#25d366;color:#fff;border:none;padding:12px;border-radius:8px;font-size:16px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Shivam Crunch Box</h1>
+<p>Noida Sector 76 | Fresh, hot and crunchy</p>
+</header>
+
+<nav id="tabs"></nav>
+<div class="menu" id="menu"></div>
+
+<div id="cartbar">
+<span id="summary">Cart khaali hai</span>
+<button onclick="openCheckout()">Order karein</button>
+</div>
+
+<div id="checkout">
+<div class="box">
+<span class="close" onclick="closeCheckout()">&times;</span>
+<h2>Aapka order</h2>
+<div id="orderlist" style="margin:10px 0"></div>
+<label>Naam</label>
+<input id="name" placeholder="Aapka naam">
+<label>Phone number</label>
+<input id="phone" type="tel" placeholder="10 digit number">
+<label>Delivery address</label>
+<textarea id="address" rows="3" placeholder="Ghar / flat number, society, Sector 76"></textarea>
+<label>Payment ka tareeka</label>
+<div class="pay">
+<label><input type="radio" name="pay" value="Cash on Delivery" checked onchange="togglePay()"> Cash on Delivery</label>
+<label><input type="radio" name="pay" value="UPI QR Code" onchange="togglePay()"> UPI QR Code</label>
+</div>
+<div id="qrbox">
+<p>Is QR ko scan karke payment karein</p>
+<img src="upi-qr.png" alt="UPI QR Code">
+</div>
+<button class="send" onclick="sendOrder()">WhatsApp par order bhejein</button>
+</div>
+</div>
+
+<script>
+const WHATSAPP_NUMBER = "917385633285";
+
+const MENU = {
+"Pizza":[
+{n:"Margherita Pizza",d:"Cheese aur tamatar",p:149},
+{n:"Veg Farmhouse Pizza",d:"Pyaaz, shimla mirch, makka",p:199},
+{n:"Paneer Tikka Pizza",d:"Masaledaar paneer",p:229},
+{n:"Cheese Burst Pizza",d:"Double cheese",p:249}
+],
+"Burger":[
+{n:"Aloo Tikki Burger",d:"Classic desi burger",p:59},
+{n:"Veg Cheese Burger",d:"Cheese slice ke saath",p:79},
+{n:"Paneer Burger",d:"Crispy paneer patty",p:99}
+],
+"Sandwich":[
+{n:"Veg Grilled Sandwich",d:"Sabziyan aur chutney",p:79},
+{n:"Cheese Corn Sandwich",d:"Makka aur cheese",p:99},
+{n:"Paneer Tikka Sandwich",d:"Grilled paneer",p:119}
+],
+"Momos":[
+{n:"Veg Steamed Momos (6 pcs)",d:"Chutney ke saath",p:60},
+{n:"Veg Fried Momos (6 pcs)",d:"Crunchy fried",p:70},
+{n:"Paneer Momos (6 pcs)",d:"Paneer filling",p:90},
+{n:"Peri Peri Momos (6 pcs)",d:"Teekha masala",p:90}
+],
+"Noodles":[
+{n:"Veg Hakka Noodles",d:"Classic Indo-Chinese",p:99},
+{n:"Schezwan Noodles",d:"Teekhi schezwan chutney",p:119},
+{n:"Chilli Garlic Noodles",d:"Lehsun ka swaad",p:119}
+]
+};
+
+const cart = {};
+let current = Object.keys(MENU)[0];
+
+function renderTabs(){
+  const t = document.getElementById('tabs');
+  t.innerHTML = '';
+  Object.keys(MENU).forEach(c=>{
+    const b = document.createElement('button');
+    b.textContent = c;
+    if(c===current) b.className='active';
+    b.onclick = ()=>{current=c;renderTabs();renderMenu();};
+    t.appendChild(b);
+  });
+}
+
+function renderMenu(){
+  const m = document.getElementById('menu');
+  m.innerHTML = '';
+  MENU[current].forEach(i=>{
+    const q = cart[i.n]?cart[i.n].q:0;
+    const d = document.createElement('div');
+    d.className='item';
+    d.innerHTML = '<div><h3>'+i.n+'</h3><small>'+i.d+'</small><div class="price">Rs '+i.p+'</div></div>'+
+    '<div class="qty"><button onclick="chg(\''+i.n+'\','+i.p+',-1)">-</button><span>'+q+'</span><button onclick="chg(\''+i.n+'\','+i.p+',1)">+</button></div>';
+    m.appendChild(d);
+  });
+}
+
+function chg(n,p,d){
+  const q = (cart[n]?cart[n].q:0)+d;
+  if(q<=0) delete cart[n]; else cart[n]={q:q,p:p};
+  renderMenu();
+  updateBar();
+}
+
+function totals(){
+  let c=0,t=0;
+  for(const k in cart){c+=cart[k].q;t+=cart[k].q*cart[k].p;}
+  return {c:c,t:t};
+}
+
+function updateBar(){
+  const x = totals();
+  document.getElementById('summary').textContent = x.c? (x.c+' item | Rs '+x.t) : 'Cart khaali hai';
+}
+
+function openCheckout(){
+  const x = totals();
+  if(!x.c){alert('Pehle kuch item chuniye');return;}
+  let h='';
+  for(const k in cart){h+='<div>'+k+' x '+cart[k].q+' = Rs '+(cart[k].q*cart[k].p)+'</div>';}
+  h+='<hr style="margin:8px 0"><b>Total: Rs '+x.t+'</b>';
+  document.getElementById('orderlist').innerHTML=h;
+  document.getElementById('checkout').style.display='block';
+}
+
+function closeCheckout(){document.getElementById('checkout').style.display='none';}
+
+function togglePay(){
+  const v=document.querySelector('input[name=pay]:checked').value;
+  document.getElementById('qrbox').style.display = v==='UPI QR Code'?'block':'none';
+}
+
+function sendOrder(){
+  const name=document.getElementById('name').value.trim();
+  const phone=document.getElementById('phone').value.trim();
+  const addr=document.getElementById('address').value.trim();
+  const pay=document.querySelector('input[name=pay]:checked').value;
+  if(!name||!phone||!addr){alert('Naam, phone aur address zaroori hai');return;}
+  const x=totals();
+  let msg='*Naya Order - Shivam Crunch Box*%0A%0A';
+  for(const k in cart){msg+=k+' x '+cart[k].q+' = Rs '+(cart[k].q*cart[k].p)+'%0A';}
+  msg+='%0A*Total: Rs '+x.t+'*%0A';
+  msg+='Payment: '+pay+'%0A%0A';
+  msg+='Naam: '+encodeURIComponent(name)+'%0A';
+  msg+='Phone: '+encodeURIComponent(phone)+'%0A';
+  msg+='Address: '+encodeURIComponent(addr);
+  window.open('https://wa.me/'+WHATSAPP_NUMBER+'?text='+msg,'_blank');
+}
+
+renderTabs();
+renderMenu();
+</script>
+</body>
+</html>
